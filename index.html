@@ -17,7 +17,7 @@
     --xanh:#ff6b45; --xanh-dam:#d94a26; --vang:#ffc94d; --trang:#fff;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  html,body{min-height:100%}
+  html,body{min-height:100%;overscroll-behavior-y:contain}
   body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--chu);
     background:linear-gradient(165deg,#ffe0c2 0%,#fff1dc 50%,#ffe8cf 100%) fixed;
     -webkit-tap-highlight-color:transparent}
@@ -93,6 +93,9 @@
   .chips button{flex:1;min-width:104px;min-height:44px;border-radius:16px;background:#fff;font-weight:700;border:3px solid transparent;box-shadow:0 4px 10px rgba(190,100,30,.1)}
   .chips button.dang{border-color:var(--tim);background:#fff0da}
   .nhan{font-weight:800;display:block;margin:0 0 8px}
+  #chips-lo:empty{display:none}
+  #chips-lo button{flex:0 0 auto;min-width:76px}
+  #chips-lo small{width:100%;text-align:center;color:var(--mo);font-weight:700}
 
   /* Lưu */
   .o-ten{display:flex;align-items:center;gap:8px;background:#fff;border:3px solid var(--tim);border-radius:18px;padding:4px 12px;margin-bottom:14px}
@@ -116,6 +119,29 @@
   #toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,150%);background:var(--chu);color:#fff;padding:12px 20px;border-radius:30px;font-weight:700;opacity:0;transition:.3s;z-index:60;max-width:90vw;text-align:center;pointer-events:none}
   #toast.mo{transform:translate(-50%,0);opacity:1}
   input[type=file]{display:none}
+
+  #m-may.mo{display:flex;flex-direction:column;position:fixed;inset:0;z-index:20;background:#1f130a;color:#fff;animation:none}
+  .may-tren{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+  .may-tren .tron{color:var(--chu)}
+  .ong-kinh{position:relative;flex:1;min-height:0;overflow:hidden}
+  .ong-kinh video,.ong-kinh svg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  #so-dem{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:7.5rem;font-weight:900;color:#fff;text-shadow:0 0 18px #ff8426,0 4px 10px rgba(0,0,0,.55);pointer-events:none}
+  #so-dem.nhip{animation:nhip .45s ease-out}
+  @keyframes nhip{from{transform:translate(-50%,-50%) scale(1.5);opacity:.3}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+  #nhac-may{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:var(--hong);padding:9px 16px;border-radius:30px;font-weight:800;text-align:center;width:max-content;max-width:92%}
+  #nhac-may:empty{display:none}
+  #chop{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+  #chop.loe{animation:loe .35s ease-out}
+  @keyframes loe{from{opacity:.9}to{opacity:0}}
+  #vua-chup{position:absolute;right:10px;top:10px;width:64px;border:3px solid #fff;border-radius:8px;box-shadow:0 4px 12px rgba(0,0,0,.4);display:none}
+  #loi-may{position:absolute;inset:0;display:none;flex-direction:column;justify-content:center;padding:24px;text-align:center;background:#1f130a;line-height:1.6;font-weight:700;gap:18px}
+  .may-duoi{padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
+  .may-duoi .giay{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;font-weight:700}
+  .giay button{width:44px;height:34px;border-radius:17px;background:#fff;color:var(--chu);font-weight:800;border:3px solid #fff}
+  .giay button.dang{border-color:var(--hong);background:var(--hong-nhat)}
+  .hang-nut{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:8px;max-width:560px;margin:0 auto}
+  .hang-nut .nut{margin:0 0 6px;padding:8px 4px;font-size:.98rem;gap:5px}
+  .hang-nut .nut.trang{color:var(--chu)}
   @media (min-width:700px){ .may{padding-top:24px} }
 </style>
 </head>
@@ -135,8 +161,9 @@
       <div id="nhanvat" title="Bấm để đổi bạn đồng hành"></div>
     </div>
     <div class="chon-nv"><span id="ten-nv"></span><button id="b-doi-nv">🐾 Đổi bạn đồng hành</button></div>
-    <button class="nut" id="b-chup">📷 Chụp tài liệu</button>
+    <button class="nut" id="b-chup">📷 Chụp liên tục, tự đếm</button>
     <button class="nut tim" id="b-chon">🖼️ Chọn ảnh có sẵn</button>
+    <button class="nut trang" id="b-mot">📸 Chụp từng tấm (nét nhất)</button>
     <button class="nut trang" id="b-tu">🗂️ Tủ tài liệu đã lưu</button>
     <p class="loinhan">🔒 Ảnh chỉ nằm trên máy này, không gửi lên đâu hết.<br>Chỉ khi cô bấm gửi thì tệp mới đi.</p>
   </section>
@@ -154,10 +181,51 @@
     <button class="nut mint" id="b-xong">✅ Xong trang này</button>
   </section>
 
+  <!-- CAMERA TỰ ĐẾM -->
+  <section class="man" id="m-may">
+    <div class="may-tren">
+      <button class="tron" id="b-may-dong" aria-label="Đóng máy ảnh">✖</button>
+      <b id="may-so">Chưa chụp trang nào</b>
+      <button class="tron" id="b-chuong" aria-label="Bật tắt tiếng đếm">🔔</button>
+    </div>
+    <div class="ong-kinh">
+      <video id="video" playsinline muted autoplay></video>
+      <svg id="lop" preserveAspectRatio="xMidYMid meet"></svg>
+      <div id="so-dem" aria-live="polite"></div>
+      <div id="nhac-may"></div>
+      <div id="chop"></div>
+      <img id="vua-chup" alt="Trang vừa chụp">
+      <div id="loi-may">
+        <p id="loi-chu"></p>
+        <button class="nut" id="b-may-anh">📸 Chụp bằng máy ảnh điện thoại</button>
+      </div>
+    </div>
+    <div class="may-duoi">
+      <div class="giay" id="chips-giay"><span>Đếm tới</span><button data-giay="3">3</button><button data-giay="5">5</button><button data-giay="8">8</button></div>
+      <div class="hang-nut">
+        <button class="nut trang" id="b-nghi">⏸️ Dừng</button>
+        <button class="nut" id="b-bam">📸 Chụp ngay</button>
+        <button class="nut mint" id="b-may-xong">✅ Xong</button>
+      </div>
+    </div>
+  </section>
+
   <!-- 3. CÁC TRANG -->
   <section class="man" id="m-trang">
     <div class="dau"><button class="tron" id="b-ve" aria-label="Về trang đầu">🏠</button><h2 id="t-so">Trang đã quét</h2></div>
-    <div class="luoi" id="luoi"></div>
+    <div class="the">
+      <label class="nhan" for="ten0">✏️ Tên tài liệu</label>
+      <div class="o-ten"><input id="ten0" maxlength="90" autocomplete="off" placeholder="VD: Hồ sơ tổ 3"></div>
+      <span class="nhan">Xuất ra:</span>
+      <div class="doi">
+        <button class="nut" id="b-xuat">📄 PDF</button>
+        <button class="nut xanh" id="b-anh">🖼️ Hình ảnh</button>
+      </div>
+    </div>
+    <div class="doi">
+      <button class="nut tim" id="b-chup2">📷 Chụp thêm</button>
+      <button class="nut tim" id="b-chon2">🖼️ Thêm ảnh</button>
+    </div>
     <span class="nhan">Kiểu ảnh</span>
     <div class="chips" id="chips-loc">
       <button data-loc="sang">✨ Sáng rõ</button>
@@ -165,15 +233,7 @@
       <button data-loc="xam">🩶 Xám</button>
       <button data-loc="goc">🌈 Ảnh gốc</button>
     </div>
-    <div class="doi">
-      <button class="nut tim" id="b-chup2">📷 Chụp thêm</button>
-      <button class="nut tim" id="b-chon2">🖼️ Thêm ảnh</button>
-    </div>
-    <span class="nhan">Xong rồi, lưu thành:</span>
-    <div class="doi">
-      <button class="nut" id="b-xuat">📄 PDF</button>
-      <button class="nut xanh" id="b-anh">🖼️ Hình ảnh</button>
-    </div>
+    <div class="luoi" id="luoi"></div>
   </section>
 
   <!-- 4. LƯU / GỬI -->
@@ -193,6 +253,7 @@
         <button data-net="nhe">🪶 Nhẹ (để gửi)</button>
       </div>
       <p class="thongtin" id="t-tep">Đang làm tệp…</p>
+      <div class="chips" id="chips-lo"></div>
       <div class="bao" id="bao"></div>
       <button class="nut xanh" data-gui="Zalo">💬 Gửi qua Zalo</button>
       <button class="nut mint" data-gui="Drive">☁️ Lưu vào Drive</button>
@@ -531,12 +592,15 @@ function xoayCanvas(c,lan){
   const ra=canvas(lan%2?c.height:c.width, lan%2?c.width:c.height), x=ra.getContext('2d');
   x.translate(ra.width/2,ra.height/2); x.rotate(lan*Math.PI/2); x.drawImage(c,-c.width/2,-c.height/2); return ra;
 }
+const TOI_DA=100;                                  // số trang tối đa một tài liệu
+const traBoNho=(...c)=>c.forEach(x=>{ x.width=0; x.height=0; });
 async function dungTrang(t){
-  const src=thuNho(await docAnh(t.blob),99999);
-  const ra=xoayCanvas(lamDep(nanPhang(src,t.goc,2200),loc),t.xoay);
-  t.ra=await raBlob(ra,0.86);
+  const src=thuNho(await docAnh(t.blob),99999), phang=nanPhang(src,t.goc,2200);
+  const ra=xoayCanvas(lamDep(phang,loc),t.xoay), nho=thuNho(ra,360);
+  t.ra=await raBlob(ra,0.86); t.rw=ra.width; t.rh=ra.height;
   if(t.thumb) URL.revokeObjectURL(t.thumb);
-  t.thumb=URL.createObjectURL(await raBlob(thuNho(ra,360),0.8));
+  t.thumb=URL.createObjectURL(await raBlob(nho,0.8));
+  traBoNho(src,phang,ra,nho);
 }
 
 /* ================= NHẬN ẢNH ================= */
@@ -546,27 +610,146 @@ async function nhanAnh(files){
   if(!ds.length) return;
   if(batDauMoi){ donSach(); batDauMoi=false; }
   if(!trangs.length) phien=null;
+  const chua=TOI_DA-trangs.length;
+  if(ds.length>chua){ ds.length=Math.max(0,chua); toast(`Một tài liệu tối đa ${TOI_DA} trang, em lấy ${ds.length} ảnh đầu`); }
   let hong=0;
-  if(ds.length===1){
-    cho('Đang đọc ảnh…'); await nghi();
-    try{
-      const src=thuNho(await docAnh(ds[0]),2600), blob=await raBlob(src,0.92);
-      const t={blob,w:src.width,h:src.height,goc:timMep(src)||caAnh(src.width,src.height),xoay:0};
-      moCat(t,src,true);
-    }catch(e){ toast('Ảnh này em không mở được, cô chọn ảnh JPG hoặc PNG nha'); }
-    cho(); return;
-  }
   for(let i=0;i<ds.length;i++){
     cho(`Đang quét trang ${i+1}/${ds.length}…`); await nghi();
     try{
       const src=thuNho(await docAnh(ds[i]),2600);
-      const t={blob:await raBlob(src,0.92),w:src.width,h:src.height,goc:timMep(src)||caAnh(src.width,src.height),xoay:0};
+      const t={blob:await raBlob(src,0.9),w:src.width,h:src.height,goc:timMep(src)||caAnh(src.width,src.height),xoay:0};
+      traBoNho(src);
       await dungTrang(t); trangs.push(t);
     }catch(e){ hong++; }
   }
   cho(); if(hong) toast(`Có ${hong} ảnh em không mở được`);
   if(trangs.length){ veLuoi(); man('m-trang'); }
 }
+
+/* ================= CAMERA TỰ ĐẾM, TỰ CANH ================= */
+const video=$('#video'), lop=$('#lop');
+let dong=null, nhipMay=null, cacTam=[], giay=+(kho.lay('giay')||5), keu=kho.lay('keu')!=='tat';
+let tt='dem', demMs=0, soCu=0, khungCu=null, khungChup=null, coDong=false, yenMs=0, lucTruoc=0, lucTim=0, mep=null, dangChup=false, giuMan=null, am=null;
+const nhoXam=canvas(48,64);
+function bip(tan,dai){ if(!keu) return; try{ am=am||new (window.AudioContext||window.webkitAudioContext)(); am.resume();
+  const o=am.createOscillator(), g=am.createGain(); o.frequency.value=tan; g.gain.setValueAtTime(0.18,am.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,am.currentTime+dai); o.connect(g); g.connect(am.destination); o.start(); o.stop(am.currentTime+dai); }catch(e){} }
+
+/* khung cam mẫu (tỉ lệ tờ A4) tính theo điểm ảnh của camera */
+function khungMau(){ const W=video.videoWidth, H=video.videoHeight; let h=H*0.86, w=h/1.414; if(w>W*0.9){ w=W*0.9; h=Math.min(H*0.9,w*1.414); }
+  const x=(W-w)/2, y=(H-h)/2; return [[x,y],[x+w,y],[x+w,y+h],[x,y+h]]; }
+function veLop(){
+  const W=video.videoWidth, H=video.videoHeight; if(!W) return;
+  const q=mep||khungMau(), d=Math.max(W,H)/150, dai=Math.min(W,H)*0.09;
+  lop.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  let goc='';
+  q.forEach((a,i)=>{ const net2=b=>{ const l=kc(a,b)||1, k=Math.min(0.4,dai/l); return [a[0]+(b[0]-a[0])*k, a[1]+(b[1]-a[1])*k]; };
+    const t=net2(q[(i+3)%4]), s=net2(q[(i+1)%4]); goc+=`M${t}L${a}L${s}`; });
+  lop.innerHTML=`<path fill="rgba(20,10,0,.38)" fill-rule="evenodd" d="M0 0H${W}V${H}H0Z M${q.map(p=>p.join(' ')).join('L')}Z"/>
+    <polygon points="${q.map(p=>p.join(',')).join(' ')}" fill="${mep?'rgba(255,132,38,.10)':'none'}" stroke="#ff8426" stroke-width="${d}" stroke-linejoin="round" ${mep?'':`stroke-dasharray="${d*4} ${d*3}"`}/>
+    <path d="${goc}" fill="none" stroke="#ff8426" stroke-width="${d*2.6}" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function xamNho(){ const x=nhoXam.getContext('2d',{willReadFrequently:true}); x.drawImage(video,0,0,48,64);
+  const d=x.getImageData(0,0,48,64).data, v=new Float32Array(3072); for(let i=0;i<3072;i++) v[i]=d[i*4]*0.3+d[i*4+1]*0.59+d[i*4+2]*0.11; return v; }
+const lech=(a,b)=>{ let s=0; for(let i=0;i<a.length;i++) s+=Math.abs(a[i]-b[i]); return s/a.length; };
+function sangGiua(v){ let s=0,n=0; for(let y=12;y<52;y++) for(let x=10;x<38;x++){ s+=v[y*48+x]; n++; } return s/n; }
+
+function nhacMay(chu){ const o=$('#nhac-may'); if(o.textContent!==chu) o.textContent=chu; }
+function hienSo(n){ const o=$('#so-dem'); if(n===soCu) return; soCu=n; o.textContent=n||''; o.classList.remove('nhip');
+  if(n){ void o.offsetWidth; o.classList.add('nhip'); bip(660,0.12); } }
+function datLai(trang){ tt=trang; demMs=0; coDong=false; yenMs=0; hienSo(0); $('#b-nghi').textContent= trang==='dung' ? '▶️ Chụp tiếp' : '⏸️ Dừng'; }
+
+function nhipChay(){
+  if(!dong || video.readyState<2 || dangChup) return;
+  const luc=performance.now(), dt=Math.min(300,luc-lucTruoc); lucTruoc=luc;
+  if(luc-lucTim>350){ lucTim=luc;
+    const nho=khungHinh(420), k=video.videoWidth/nho.width;
+    let q=timMep(nho);
+    if(q){ q=q.map(([x,y])=>[x*k,y*k]); if(dienTich(q)>video.videoWidth*video.videoHeight*0.95) q=null; }
+    mep = q && mep ? q.map((p,i)=> kc(p,mep[i])<video.videoWidth*0.06 ? [(p[0]+mep[i][0])/2,(p[1]+mep[i][1])/2] : p) : q;
+    veLop();
+  }
+  const xam=xamNho(), d=khungCu?lech(xam,khungCu):0; khungCu=xam;
+  if(tt==='dung'){ nhacMay('Đang tạm dừng'); return; }
+  if(tt==='cho'){           // vừa chụp xong: đợi đổi tờ khác rồi mới đếm tiếp, khỏi chụp trùng
+    nhacMay(`✅ Được trang ${cacTam.length}. Đổi tờ khác, em đếm tiếp`);
+    if(d>11 || (khungChup && lech(xam,khungChup)>22)) coDong=true;
+    yenMs = d<6 ? yenMs+dt : 0;
+    if(coDong && yenMs>700) datLai('dem');
+    return;
+  }
+  const thayGiay = !!mep || sangGiua(xam)>115;
+  if(!thayGiay){ demMs=0; hienSo(0); nhacMay('Đưa tờ giấy vào khung cam nha'); return; }
+  if(d>14){ nhacMay('Giữ yên máy một chút…'); return; }
+  nhacMay(mep?'Thấy giấy rồi, giữ yên nha':'Canh tờ giấy vào khung cam');
+  demMs+=dt;
+  if(demMs>=giay*1000) chupNgay(); else hienSo(Math.floor(demMs/1000)+1);
+}
+const conCho=()=>TOI_DA-(batDauMoi?0:trangs.length);
+let hangXuLy=Promise.resolve();
+function khungHinh(max){ const k=Math.min(1,max/Math.max(video.videoWidth,video.videoHeight)), c=canvas(video.videoWidth*k,video.videoHeight*k);
+  c.getContext('2d').drawImage(video,0,0,c.width,c.height); return c; }
+async function chupNgay(){
+  if(!dong || dangChup || video.readyState<2 || cacTam.length>=conCho()) return;
+  dangChup=true;
+  try{
+    const src=khungHinh(2600), k=src.width/video.videoWidth;
+    let q=timMep(src);
+    if(q && dienTich(q)>src.width*src.height*0.95) q=null;
+    q=q||khungMau().map(([x,y])=>[x*k,y*k]);      // không thấy mép thì cắt đúng theo khung cam
+    khungChup=xamNho();
+    const blob=await raBlob(src,0.9);
+    const moi={blob,w:src.width,h:src.height,goc:q,xoay:0}; cacTam.push(moi);
+    hangXuLy=hangXuLy.then(()=>new Promise(r=>setTimeout(r,450))).then(()=>moi.bo?null:dungTrang(moi)).catch(()=>{});
+    const o=$('#chop'); o.classList.remove('loe'); void o.offsetWidth; o.classList.add('loe'); bip(1320,0.25); navigator.vibrate&&navigator.vibrate(80);
+    const xem=$('#vua-chup'); if(xem.src) URL.revokeObjectURL(xem.src); xem.src=URL.createObjectURL(await raBlob(nanPhang(src,q,240),0.8)); xem.style.display='block'; traBoNho(src);
+    $('#may-so').textContent=`Đã chụp ${cacTam.length}/${conCho()} trang`;
+    datLai(tt==='dung'?'dung':'cho');
+  }catch(e){ toast('Chụp chưa được, cô thử lại nha'); }
+  dangChup=false;
+  if(cacTam.length && cacTam.length>=conCho()){ toast(`Đủ ${TOI_DA} trang rồi nha cô`); xongChup(); }
+}
+async function moMay(){
+  if(conCho()<=0){ toast(`Tài liệu này đã đủ ${TOI_DA} trang`); return; }
+  cacTam=[]; mep=null; khungCu=null; khungChup=null; soCu=0; datLai('dem');
+  $('#may-so').textContent=`Chưa chụp (tối đa ${conCho()} trang)`; $('#vua-chup').style.display='none'; $('#loi-may').style.display='none'; lop.innerHTML=''; nhacMay('Đang mở máy ảnh…');
+  $$('#chips-giay button').forEach(b=>b.classList.toggle('dang',+b.dataset.giay===giay)); $('#b-chuong').textContent=keu?'🔔':'🔕';
+  bip(660,0.05);
+  man('m-may');
+  try{
+    const luong=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}}});
+    if(manHienTai!=='m-may'){ luong.getTracks().forEach(t=>t.stop()); return; }
+    tatMay(); dong=luong; video.srcObject=dong; await video.play();
+    dong.getVideoTracks()[0].applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+    navigator.wakeLock&&navigator.wakeLock.request('screen').then(k=>giuMan=k).catch(()=>{});
+    lucTruoc=performance.now(); lucTim=0; nhipMay=setInterval(nhipChay,120);
+  }catch(e){
+    nhacMay('');
+    $('#loi-chu').textContent = e.name==='NotAllowedError' ? 'Máy chưa cho app dùng camera. Cô bấm cho phép camera rồi mở lại, hoặc dùng nút dưới đây.' : 'Em chưa mở được camera trên máy này. Cô dùng nút dưới đây nha.';
+    $('#loi-may').style.display='flex';
+  }
+}
+function tatMay(){ clearInterval(nhipMay); nhipMay=null; if(dong){ dong.getTracks().forEach(t=>t.stop()); dong=null; } video.srcObject=null; if(giuMan){ giuMan.release().catch(()=>{}); giuMan=null; } }
+function veTruoc(){ if(!batDauMoi && trangs.length){ veLuoi(); man('m-trang'); } else man('m-dau'); }
+async function xongChup(){
+  if(dangChup) return;
+  tatMay();
+  if(!cacTam.length){ veTruoc(); return; }
+  if(batDauMoi){ donSach(); batDauMoi=false; }
+  const ds=cacTam; cacTam=[]; let hong=0;
+  cho('Đang làm nốt mấy trang…'); await hangXuLy;
+  for(let i=0;i<ds.length;i++){ if(!ds[i].ra){ cho(`Đang làm đẹp trang ${i+1}/${ds.length}…`); await nghi(); try{ await dungTrang(ds[i]); }catch(e){ hong++; continue; } } trangs.push(ds[i]); }
+  cho(); if(hong) toast(`Có ${hong} trang chưa xử lý được, cô chụp lại nha`);
+  if(trangs.length){ veLuoi(); man('m-trang'); } else man('m-dau');
+}
+$('#b-may-xong').onclick=xongChup;
+$('#b-bam').onclick=chupNgay;
+$('#b-nghi').onclick=()=>datLai(tt==='dung'?'dem':'dung');
+$('#b-may-dong').onclick=()=>{ if(cacTam.length && !confirm(`Bỏ ${cacTam.length} trang vừa chụp?`)) return; cacTam.forEach(t=>t.bo=true); cacTam=[]; tatMay(); veTruoc(); };
+$('#b-chuong').onclick=()=>{ keu=!keu; kho.dat('keu',keu?'bat':'tat'); $('#b-chuong').textContent=keu?'🔔':'🔕'; bip(660,0.1); };
+$$('#chips-giay button').forEach(b=>b.onclick=()=>{ giay=+b.dataset.giay; kho.dat('giay',giay); demMs=0; soCu=0; $$('#chips-giay button').forEach(x=>x.classList.toggle('dang',x===b)); });
+$('#b-may-anh').onclick=()=>{ tatMay(); veTruoc(); mo('#f-chup'); };
+document.addEventListener('visibilitychange',()=>{ if(document.hidden && dong && manHienTai==='m-may'){ tatMay(); if(cacTam.length) xongChup(); else veTruoc(); } });
 
 /* ================= MÀN CHỈNH 4 GÓC ================= */
 const cvCat=$('#cv-cat'), svgCat=$('#svg-cat'), lup=$('#kinhlup');
@@ -628,7 +811,7 @@ window.addEventListener('resize',()=>{ if(manHienTai==='m-cat'&&hangCat) veCat()
 
 /* ================= DANH SÁCH TRANG ================= */
 function veLuoi(){
-  $('#t-so').textContent=`Đã quét ${trangs.length} trang`;
+  $('#t-so').textContent=`Đã quét ${trangs.length}/${TOI_DA} trang`;
   const l=$('#luoi'); l.innerHTML='';
   trangs.forEach((t,i)=>{
     const o=document.createElement('div'); o.className='trang-nho';
@@ -689,13 +872,17 @@ function tenMacDinh(){ const d=new Date(); return `Tai lieu ${hai(d.getDate())}-
 function tenSach(){ const t=$('#ten').value.replace(/[\\/:*?"<>|\u0000-\u001f]+/g,' ').replace(/\s+/g,' ').replace(/\.(pdf|jpg)$/i,'').replace(/^[. ]+|[. ]+$/g,''); return t||tenMacDinh(); }
 const coChu=b=> b>1048576 ? (b/1048576).toFixed(1).replace('.',',')+' MB' : Math.max(1,Math.round(b/1024))+' KB';
 function khoaNut(k){ $$('#m-luu [data-gui], #b-tai').forEach(b=>b.disabled=k); }
+const LO=10; let lo=0, lanLam=0;                      // hình gửi theo đợt 10 tấm
 async function chuanBiPDF(){
-  khoaNut(true); $('#t-tep').textContent='Đang làm tệp…'; hienKieu(); cacTrangPDF=null; await nghi();
+  const lan=++lanLam, ds=trangs.slice(), nhe=net==='nhe';
+  khoaNut(true); $('#t-tep').textContent='Đang làm tệp…'; hienKieu(); cacTrangPDF=null; $('#chips-lo').innerHTML=''; await nghi();
   const ra=[];
-  for(const t of trangs){
-    let c=thuNho(await docAnh(t.ra), net==='nhe'?1400:2200);
-    const b=await raBlob(c, net==='nhe'?0.68:0.86);
-    ra.push({jpg:new Uint8Array(await b.arrayBuffer()), w:c.width, h:c.height});
+  for(let i=0;i<ds.length;i++){
+    const t=ds[i]; let b=t.ra, w=t.rw, h=t.rh;
+    if(nhe){ const c=thuNho(await docAnh(t.ra),1400); b=await raBlob(c,0.68); w=c.width; h=c.height; traBoNho(c); }
+    ra.push({jpg:new Uint8Array(await b.arrayBuffer()), w, h});
+    if(lan!==lanLam) return;
+    if(ds.length>10) $('#t-tep').textContent=`Đang làm tệp… ${i+1}/${ds.length}`;
   }
   cacTrangPDF=ra;
   hienTin(); khoaNut(false);
@@ -708,15 +895,22 @@ function hienKieu(){
 }
 function hienTin(){
   hienKieu(); if(!cacTrangPDF) return;
-  const n=cacTrangPDF.length;
-  $('#t-tep').textContent = kieu==='pdf'
-    ? `📄 1 tệp PDF · ${n} trang · khoảng ${coChu(taoPDF(cacTrangPDF,'x').size)}`
-    : `🖼️ ${n} hình · khoảng ${coChu(cacTrangPDF.reduce((t,a)=>t+a.jpg.length,0))}`;
+  const n=cacTrangPDF.length, co=coChu(cacTrangPDF.reduce((t,a)=>t+a.jpg.length,0));
+  $('#t-tep').textContent = kieu==='pdf' ? `📄 1 tệp PDF · ${n} trang · khoảng ${co}` : `🖼️ ${n} hình · khoảng ${co}`;
+  const o=$('#chips-lo'); o.innerHTML='';
+  if(kieu!=='jpg' || n<=LO) return;
+  o.innerHTML='<small>Nhiều hình nên gửi, lưu từng đợt 10 tấm. Đang chọn đợt:</small>';
+  for(let i=0;i*LO<n;i++){ const b=document.createElement('button'); b.textContent=`${i*LO+1}–${Math.min(n,(i+1)*LO)}`;
+    b.classList.toggle('dang',i===lo); b.onclick=()=>{ lo=i; hienTin(); }; o.appendChild(b); }
 }
-function moLuu(k){ kieu=k; if(!phien){ phien=Date.now(); $('#ten').value=tenMacDinh(); } baoTin(''); man('m-luu'); chuanBiPDF(); }
+function moLuu(k){ kieu=k; lo=0; phien=phien||Date.now();
+  $('#ten').value = $('#ten0').value.trim() || $('#ten').value || tenMacDinh();
+  baoTin(''); man('m-luu'); chuanBiPDF(); }
+$('#ten').oninput=()=>{ $('#ten0').value=$('#ten').value; };
+$('#ten0').oninput=()=>{ $('#ten').value=$('#ten0').value; };
 $('#b-xuat').onclick=()=>moLuu('pdf');
 $('#b-anh').onclick=()=>moLuu('jpg');
-$$('#chips-kieu button').forEach(b=>b.onclick=()=>{ kieu=b.dataset.kieu; baoTin(''); hienTin(); });
+$$('#chips-kieu button').forEach(b=>b.onclick=()=>{ kieu=b.dataset.kieu; lo=0; baoTin(''); hienTin(); });
 $('#b-lai').onclick=()=>man('m-trang');
 $$('#chips-net button').forEach(b=>b.onclick=()=>{ net=b.dataset.net; kho.dat('net',net); chuanBiPDF(); });
 
@@ -724,10 +918,15 @@ function baoTin(html){ const o=$('#bao'); o.innerHTML=html; o.classList.toggle('
 function taiVe(blob,ten){ const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=ten; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000); }
 function tepHienTai(){
   const ten=tenSach(), n=cacTrangPDF.length;
-  const teps = kieu==='pdf'
-    ? [new File([taoPDF(cacTrangPDF,ten)], ten+'.pdf', {type:'application/pdf'})]
-    : cacTrangPDF.map((t,i)=>new File([t.jpg], ten+(n>1?` - trang ${i+1}`:'')+'.jpg', {type:'image/jpeg'}));
-  return {ten,teps};
+  if(kieu==='pdf') return {ten, goi:ten, ma:'', teps:[new File([taoPDF(cacTrangPDF,ten)], ten+'.pdf', {type:'application/pdf'})]};
+  const tu=n>LO?lo*LO:0, phan=cacTrangPDF.slice(tu,tu+LO), so=i=>String(tu+i+1).padStart(String(n).length,'0');
+  return {ten, goi: n>LO?`${ten} (hình ${tu+1}-${tu+phan.length})`:ten, ma: n>LO?'-'+lo:'',
+    teps: phan.map((t,i)=>new File([t.jpg], ten+(n>1?` - trang ${so(i)}`:'')+'.jpg', {type:'image/jpeg'}))};
+}
+/* gửi xong một đợt hình thì tự chuyển sang đợt kế */
+function sangDot(){
+  if(kieu!=='jpg' || !cacTrangPDF || (lo+1)*LO>=cacTrangPDF.length) return;
+  lo++; hienTin(); toast(`Xong đợt này. Bấm lần nữa để làm hình ${lo*LO+1}–${Math.min(cacTrangPDF.length,(lo+1)*LO)}`);
 }
 async function taiHet(teps){ for(const f of teps){ taiVe(f,f.name); if(teps.length>1) await new Promise(r=>setTimeout(r,350)); } }
 const chiaDuoc = teps => !!(navigator.canShare && navigator.canShare({files:teps}));
@@ -748,34 +947,36 @@ async function gui(teps,ten,noi){
 }
 $$('#m-luu [data-gui]').forEach(b=>b.onclick=async()=>{
   if(!cacTrangPDF) return; baoTin('');
-  const {ten,teps}=tepHienTai(); $('#ten').value=ten;
-  const loai=kieu, kq=gui(teps,ten,b.dataset.gui);
-  catTu(teps,ten,loai); await kq;
+  const {ten,goi,ma,teps}=tepHienTai(); $('#ten').value=ten;
+  const loai=kieu, kq=gui(teps,goi,b.dataset.gui);
+  catTu(teps,goi,loai,ma); if(await kq!=='huy') sangDot();
 });
 $('#b-tai').onclick=async()=>{
-  if(!cacTrangPDF) return; const {ten,teps}=tepHienTai(), loai=kieu; $('#ten').value=ten;
+  if(!cacTrangPDF) return; const {ten,goi,ma,teps}=tepHienTai(), loai=kieu; $('#ten').value=ten;
+  const xong=chu=>{ toast(chu); catTu(teps,goi,loai,ma); sangDot(); };
   /* iPhone: muốn hình vào thư viện ảnh thì phải qua bảng chia sẻ */
   if(loai==='jpg' && /iPhone|iPad/i.test(navigator.userAgent) && chiaDuoc(teps)){
     toast('Cô chọn «Lưu hình ảnh» để vào thư viện ảnh nha');
-    try{ await navigator.share({files:teps}); catTu(teps,ten,loai); return; }catch(e){ if(e.name==='AbortError') return; }
+    try{ await navigator.share({files:teps}); catTu(teps,goi,loai,ma); sangDot(); return; }catch(e){ if(e.name==='AbortError') return; }
   }
   if(window.showSaveFilePicker && teps.length===1){   // máy tính: được chọn thư mục (kể cả thư mục Drive)
     try{ const h=await showSaveFilePicker({suggestedName:teps[0].name,types:[{description:loai.toUpperCase(),accept:{[teps[0].type]:['.'+loai]}}]});
-      const w=await h.createWritable(); await w.write(teps[0]); await w.close(); toast('Đã lưu tệp 🧡'); catTu(teps,ten,loai); return; }
+      const w=await h.createWritable(); await w.write(teps[0]); await w.close(); xong('Đã lưu tệp 🧡'); return; }
     catch(e){ if(e.name==='AbortError') return; }
   }
-  await taiHet(teps); toast(teps.length>1?`Đã tải ${teps.length} hình về máy 🧡`:'Đã tải tệp về máy 🧡'); catTu(teps,ten,loai);
+  await taiHet(teps); xong(teps.length>1?`Đã tải ${teps.length} hình về máy 🧡`:'Đã tải tệp về máy 🧡');
 };
 $('#b-moi').onclick=()=>{ if(!confirm('Bắt đầu tài liệu mới? Các trang đang quét sẽ được dọn đi (tệp đã lưu vẫn còn trong Tủ).')) return; donSach(); man('m-dau'); };
-function donSach(){ trangs.forEach(t=>t.thumb&&URL.revokeObjectURL(t.thumb)); trangs=[]; phien=null; cacTrangPDF=null; baoTin(''); }
+function donSach(){ trangs.forEach(t=>t.thumb&&URL.revokeObjectURL(t.thumb)); trangs=[]; phien=null; cacTrangPDF=null; lanLam++; $('#ten').value=''; $('#ten0').value=''; baoTin(''); }
+window.addEventListener('beforeunload',e=>{ if(trangs.length||cacTam.length){ e.preventDefault(); e.returnValue=''; } });
 
 /* ================= TỦ TÀI LIỆU (IndexedDB) ================= */
 function moKho(){ return new Promise((r,j)=>{ const q=indexedDB.open('quetxinh',1);
   q.onupgradeneeded=()=>q.result.createObjectStore('tep',{keyPath:'id'}); q.onsuccess=()=>r(q.result); q.onerror=()=>j(q.error); }); }
 async function lam(che,viec){ const db=await moKho(); return new Promise((r,j)=>{ const gd=db.transaction('tep',che), q=viec(gd.objectStore('tep'));
   gd.oncomplete=()=>{db.close(); r(q.result)}; gd.onerror=()=>{db.close(); j(gd.error)}; }); }
-async function catTu(teps,ten,loai){
-  try{ await lam('readwrite',s=>s.put({id:phien+'-'+loai,ten,loai,teps,trang:trangs.length,ngay:Date.now()})); }
+async function catTu(teps,ten,loai,ma=''){
+  try{ await lam('readwrite',s=>s.put({id:phien+'-'+loai+ma,ten,loai,teps,trang:loai==='jpg'?teps.length:trangs.length,ngay:Date.now()})); }
   catch(e){ toast('Máy không cho cất vào Tủ, cô nhớ giữ tệp đã lưu nha'); }
 }
 async function veTu(){
@@ -798,9 +999,10 @@ async function veTu(){
 
 /* ================= NÚT TRANG ĐẦU ================= */
 const mo=id=>{ const f=$(id); f.value=''; f.click(); };
-$('#b-chup').onclick=()=>{ batDauMoi=true; mo('#f-chup'); };
+$('#b-chup').onclick=()=>{ batDauMoi=true; moMay(); };
+$('#b-mot').onclick=()=>{ batDauMoi=true; mo('#f-chup'); };
 $('#b-chon').onclick=()=>{ batDauMoi=true; mo('#f-chon'); };
-$('#b-chup2').onclick=()=>{ batDauMoi=false; mo('#f-chup'); };
+$('#b-chup2').onclick=()=>{ batDauMoi=false; moMay(); };
 $('#b-chon2').onclick=()=>{ batDauMoi=false; mo('#f-chon'); };
 $('#f-chup').onchange=e=>nhanAnh(e.target.files);
 $('#f-chon').onchange=e=>nhanAnh(e.target.files);
