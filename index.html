@@ -89,6 +89,10 @@
   .trang-nho .so{font-weight:800;font-size:.9rem;margin:5px 0}
   .trang-nho .hang{display:flex;justify-content:space-between;gap:3px}
   .trang-nho .hang button{flex:1;height:34px;border-radius:10px;background:var(--hong-nhat);font-weight:800}
+  .trang-nho .cat{width:100%;min-height:38px;border-radius:10px;background:var(--hong);color:#fff;font-weight:800;margin-bottom:5px}
+  .luoi.mot{grid-template-columns:1fr}
+  .luoi.mot .trang-nho .hinh{height:auto;min-height:170px}
+  .luoi.mot .trang-nho img{max-height:62vh}
   .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
   .chips button{flex:1;min-width:104px;min-height:44px;border-radius:16px;background:#fff;font-weight:700;border:3px solid transparent;box-shadow:0 4px 10px rgba(190,100,30,.1)}
   .chips button.dang{border-color:var(--tim);background:#fff0da}
@@ -170,15 +174,16 @@
 
   <!-- 2. CẮT MÉP -->
   <section class="man" id="m-cat">
-    <div class="dau"><button class="tron" id="b-cat-bo" aria-label="Bỏ ảnh này">✖</button><h2>Chỉnh bốn góc</h2></div>
-    <p class="goiy">Kéo 4 chấm cam cho trùng 4 góc tờ giấy 👇</p>
+    <div class="dau"><button class="tron" id="b-cat-bo" aria-label="Đóng, giữ như cũ">⬅</button><h2 id="t-cat">Chỉnh bốn góc</h2></div>
+    <p class="goiy" id="goiy-cat">Kéo chấm cam cho trùng góc và mép tờ giấy 👇</p>
     <div class="khung-cat" id="khung-cat"><canvas id="cv-cat"></canvas><svg id="svg-cat"></svg></div>
     <div class="chips">
       <button id="b-tim">✨ Tự tìm mép</button>
       <button id="b-ca">⬜ Lấy cả ảnh</button>
       <button id="b-xoay">🔄 Xoay</button>
     </div>
-    <button class="nut mint" id="b-xong">✅ Xong trang này</button>
+    <button class="nut mint" id="b-xong">✅ Cắt và làm phẳng</button>
+    <button class="nut trang" id="b-bo-qua">⏭️ Máy tự cắt các trang còn lại</button>
   </section>
 
   <!-- CAMERA TỰ ĐẾM -->
@@ -488,27 +493,15 @@ const kc = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]);
 
 /* ================= TỰ TÌM MÉP GIẤY ================= */
 function dienTich(q){ let s=0; for(let i=0;i<4;i++){ const a=q[i], b=q[(i+1)%4]; s+=a[0]*b[1]-b[0]*a[1]; } return Math.abs(s)/2; }
-function timMep(c){
-  const nho=thuNho(c,420), W=nho.width, H=nho.height, d=nho.getContext('2d').getImageData(0,0,W,H).data, N=W*H;
-  let v=new Float32Array(N);
-  for(let i=0;i<N;i++){ const r=d[i*4],g=d[i*4+1],b=d[i*4+2]; v[i]=(Math.min(r,g,b)*2+(r+g+b)/3)/3; }
-  // làm mượt
-  const m=new Uint8Array(N), hist=new Array(256).fill(0);
-  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
-    let s=0,n=0;
-    for(let j=-2;j<=2;j++){ const yy=y+j; if(yy<0||yy>=H) continue; for(let i=-2;i<=2;i++){ const xx=x+i; if(xx<0||xx>=W) continue; s+=v[yy*W+xx]; n++; } }
-    const t=Math.round(s/n); m[y*W+x]=t; hist[t]++;
-  }
-  // ngưỡng Otsu
+/* Cách 1: vùng sáng lớn nhất (giấy trắng trên bàn tối) */
+function mepVungSang(xam,W,H){
+  const N=W*H, m=new Uint8Array(N), hist=new Array(256).fill(0);
+  for(let i=0;i<N;i++){ const t=Math.round(xam[i]); m[i]=t; hist[t]++; }
   let tong=0; for(let i=0;i<256;i++) tong+=i*hist[i];
   let n0=0,s0=0,tot=0,nguong=128;
   for(let i=0;i<256;i++){ n0+=hist[i]; if(!n0) continue; const n1=N-n0; if(!n1) break; s0+=i*hist[i];
     const k=n0*n1*Math.pow(s0/n0-(tong-s0)/n1,2); if(k>tot){tot=k; nguong=i;} }
-  let mat_na=new Uint8Array(N); for(let i=0;i<N;i++) mat_na[i]=m[i]>nguong?1:0;
-  const loang=(vao,can)=>{ const ra=new Uint8Array(N); for(let y=0;y<H;y++) for(let x=0;x<W;x++){ const p=y*W+x;
-      let k=vao[p]; if(k!==can){ if((x>0&&vao[p-1]===can)||(x<W-1&&vao[p+1]===can)||(y>0&&vao[p-W]===can)||(y<H-1&&vao[p+W]===can)) k=can; } ra[p]=k; } return ra; };
-  mat_na=loang(loang(mat_na,0),0); mat_na=loang(loang(mat_na,1),1);
-  // vùng sáng lớn nhất
+  const mat_na=new Uint8Array(N); for(let i=0;i<N;i++) mat_na[i]=m[i]>nguong?1:0;
   const da=new Uint8Array(N), hang=new Int32Array(N); let totNhat=null, co=0;
   for(let s=0;s<N;s++){
     if(!mat_na[s]||da[s]) continue;
@@ -518,23 +511,124 @@ function timMep(c){
       for(const q of ke) if(q>=0&&mat_na[q]&&!da[q]){ da[q]=1; hang[cuoi++]=q; } }
     if(cuoi>co){ co=cuoi; totNhat=hang.slice(0,cuoi); }
   }
-  const w=c.width,h=c.height;
   if(!totNhat||co<N*0.12) return null;
   let a=1e9,b=-1e9,cc=-1e9,e=1e9, tl,tr,br,bl;
   for(const p of totNhat){ const x=p%W, y=(p/W)|0, t=x+y, u=x-y;
     if(t<a){a=t;tl=[x,y]} if(u>b){b=u;tr=[x,y]} if(t>cc){cc=t;br=[x,y]} if(u<e){e=u;bl=[x,y]} }
-  const q=[tl,tr,br,bl].map(([x,y])=>[ Math.min(w,Math.max(0,(x+0.5)*w/W)), Math.min(h,Math.max(0,(y+0.5)*h/H)) ]);
-  const dt=dienTich(q);
-  if(dt<w*h*0.15) return null;
-  const phu=co*(w/W)*(h/H)/dt;        // vùng sáng phải lấp gần đầy tứ giác
-  if(phu<0.62||phu>1.3) return null;
+  const q=[tl,tr,br,bl], dt=dienTich(q);
+  if(dt<N*0.15) return null;
+  const phu=co/dt;        // vùng sáng phải lấp gần đầy tứ giác
+  return (phu<0.62||phu>1.3) ? null : q;
+}
+/* lọc lớn nhất / nhỏ nhất theo ô vuông, dùng để xoá chữ trước khi dò mép */
+function locCuc(a,W,H,r,lon){
+  const t=new Float32Array(a.length), ra=new Float32Array(a.length);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ let v=a[y*W+x]; for(let i=Math.max(0,x-r);i<=Math.min(W-1,x+r);i++){ const z=a[y*W+i]; if(lon?z>v:z<v) v=z; } t[y*W+x]=v; }
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){ let v=t[y*W+x]; for(let j=Math.max(0,y-r);j<=Math.min(H-1,y+r);j++){ const z=t[j*W+x]; if(lon?z>v:z<v) v=z; } ra[y*W+x]=v; }
+  return ra;
+}
+function lamMuot(a,W,H){
+  const t=new Float32Array(a.length), ra=new Float32Array(a.length);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) t[y*W+x]=(a[y*W+Math.max(0,x-1)]+a[y*W+x]+a[y*W+Math.min(W-1,x+1)])/3;
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) ra[y*W+x]=(t[Math.max(0,y-1)*W+x]+t[y*W+x]+t[Math.min(H-1,y+1)*W+x])/3;
+  return ra;
+}
+const lechGoc=(a,b)=>{ const d=Math.abs(a-b)%180; return d>90?180-d:d; };
+const giaoNhau=(a,b)=>{ const d=a.c*b.s-a.s*b.c; return Math.abs(d)<1e-6 ? null : [(a.r*b.s-a.s*b.r)/d, (a.c*b.r-a.r*b.c)/d]; };
+
+/* Cách 2: tìm các đường thẳng dài rồi ghép thành tờ giấy (bàn sáng màu, có bóng vẫn thấy) */
+function timMep(c){
+  const nho=thuNho(c,380), W=nho.width, H=nho.height, d=nho.getContext('2d').getImageData(0,0,W,H).data, N=W*H;
+  const kenh=[0,1,2].map(k=>{ const a=new Float32Array(N); for(let i=0;i<N;i++) a[i]=d[i*4+k];
+    return lamMuot(locCuc(locCuc(a,W,H,3,true),W,H,3,false),W,H); });
+  const xam=new Float32Array(N); for(let i=0;i<N;i++) xam[i]=(kenh[0][i]+kenh[1][i]+kenh[2][i])/3;
+  const manh=new Float32Array(N), huong=new Float32Array(N);
+  for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const p=y*W+x; let m=0,gx=0,gy=0;
+    for(const a of kenh){
+      const u=(a[p-W+1]+2*a[p+1]+a[p+W+1]-a[p-W-1]-2*a[p-1]-a[p+W-1])/4;
+      const v=(a[p+W-1]+2*a[p+W]+a[p+W+1]-a[p-W-1]-2*a[p-W]-a[p-W+1])/4;
+      const z=u*u+v*v; if(z>m){ m=z; gx=u; gy=v; } }
+    manh[p]=Math.sqrt(m); huong[p]=(Math.atan2(gy,gx)*180/Math.PI+180)%180;
+  }
+  const mep=new Uint8Array(N), diem=[];      // chỉ giữ đỉnh của mép (mảnh 1 điểm ảnh)
+  for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const p=y*W+x, m=manh[p]; if(m<5) continue;
+    const g=huong[p], b= g<22.5||g>=157.5 ? 1 : g<67.5 ? W+1 : g<112.5 ? W : W-1;
+    if(m>=manh[p-b] && m>manh[p+b]){ mep[p]=1; diem.push(p); } }
+
+  const cheo=Math.ceil(Math.hypot(W,H)), so=cheo+1, acc=new Int32Array(180*so);
+  const cs=[],sn=[]; for(let t=0;t<180;t++){ cs[t]=Math.cos(t*Math.PI/180); sn[t]=Math.sin(t*Math.PI/180); }
+  for(const p of diem){ const x=p%W, y=(p/W)|0, g=Math.round(huong[p]);
+    for(let k=-4;k<=4;k++){ const t=(g+k+180)%180; acc[t*so+((x*cs[t]+y*sn[t]+cheo)>>1)]++; } }
+  const ngang=[], doc=[], toiThieu=Math.min(W,H)*0.16;
+  while(ngang.length<14||doc.length<14){
+    let tot=0, o=-1; for(let i=0;i<acc.length;i++) if(acc[i]>tot){ tot=acc[i]; o=i; }
+    if(tot<toiThieu) break;
+    const t=(o/so)|0, ri=o%so, r=ri*2+1-cheo;
+    const nhom= t<45||t>=135 ? doc : ngang; if(nhom.length<14) nhom.push({c:cs[t],s:sn[t],r});
+    for(let k=-9;k<=9;k++){ let tt=t+k, rr=ri;      // xoá vùng quanh đỉnh vừa lấy
+      if(tt<0||tt>=180){ tt=(tt+180)%180; rr=Math.round((cheo*2-(ri*2+1))/2); }
+      for(let j=-6;j<=6;j++) if(rr+j>=0&&rr+j<so) acc[tt*so+rr+j]=0; }
+  }
+
+  const trong=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
+  function cham(q){          // tứ giác càng nằm trên mép thật, càng lớn, trong sáng hơn ngoài thì càng cao
+    const gx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4, gy=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4;
+    let tong=0, it=1, sang=0;
+    for(let i=0;i<4;i++){ const a=q[i], b=q[(i+1)%4], l=kc(a,b)||1; let nx=-(b[1]-a[1])/l, ny=(b[0]-a[0])/l;
+      if((gx-a[0])*nx+(gy-a[1])*ny<0){ nx=-nx; ny=-ny; }
+      const g=(Math.atan2(ny,nx)*180/Math.PI+180)%180; let co=0;
+      for(let j=0;j<32;j++){ const u=0.04+j*0.92/31, x=a[0]+(b[0]-a[0])*u, y=a[1]+(b[1]-a[1])*u;
+        for(let k=-2;k<=2;k++){ const xx=Math.round(x+nx*k), yy=Math.round(y+ny*k); if(trong(xx,yy)&&mep[yy*W+xx]&&lechGoc(huong[yy*W+xx],g)<20){ co++; break; } }
+        const x1=Math.round(x+nx*6), y1=Math.round(y+ny*6), x2=Math.round(x-nx*6), y2=Math.round(y-ny*6);
+        if(trong(x1,y1)&&trong(x2,y2)&&xam[y1*W+x1]-xam[y2*W+x2]>6) sang++;
+      }
+      tong+=co/32; it=Math.min(it,co/32);
+    }
+    const tb=tong/4;
+    return {tb,it,diem:tb*tb*(0.35+dienTich(q)/N)*(0.4+sang/128)};
+  }
+  function hopLe(q){
+    for(const [x,y] of q) if(x<-W*0.03||x>W*1.03||y<-H*0.03||y>H*1.03) return false;
+    let dau=0;
+    for(let i=0;i<4;i++){ const a=q[(i+3)%4], b=q[i], e=q[(i+1)%4], ux=a[0]-b[0], uy=a[1]-b[1], vx=e[0]-b[0], vy=e[1]-b[1];
+      const cos=(ux*vx+uy*vy)/(Math.hypot(ux,uy)*Math.hypot(vx,vy)||1); if(Math.abs(cos)>0.62) return false;
+      const z=Math.sign(ux*vy-uy*vx); if(dau&&z!==dau) return false; dau=z; }
+    const dt=dienTich(q); return dt>N*0.15 && dt<N*0.97;
+  }
+  ngang.sort((a,b)=>(a.r-a.c*W/2)/a.s-(b.r-b.c*W/2)/b.s);      // trên trước, dưới sau
+  doc.sort((a,b)=>(a.r-a.s*H/2)/a.c-(b.r-b.s*H/2)/b.c);        // trái trước, phải sau
+  let hon=null, diemHon=0;
+  for(let i=0;i<ngang.length;i++) for(let j=i+1;j<ngang.length;j++)
+    for(let k=0;k<doc.length;k++) for(let l=k+1;l<doc.length;l++){
+      const q=[giaoNhau(ngang[i],doc[k]),giaoNhau(ngang[i],doc[l]),giaoNhau(ngang[j],doc[l]),giaoNhau(ngang[j],doc[k])];
+      if(q.includes(null)||!hopLe(q)) continue;
+      const m=cham(q); if(m.tb>=0.55 && m.it>=0.3 && m.diem>diemHon){ diemHon=m.diem; hon=q; }
+    }
+  const vung=mepVungSang(xam,W,H);
+  if(vung && (!hon || cham(vung).diem>diemHon)) hon=vung;
+  if(!hon) return null;
+
+  const canh=hon.map((a,i)=>{ const b=hon[(i+1)%4], l=kc(a,b)||1, tx=(b[0]-a[0])/l, ty=(b[1]-a[1])/l, nx=-ty, ny=tx;   // nắn lại từng cạnh cho sát mép
+    const g=(Math.atan2(ny,nx)*180/Math.PI+180)%180; let n=0,sx=0,sy=0,xx=0,yy=0,xy=0;
+    for(const p of diem){ const x=p%W, y=(p/W)|0, u=(x-a[0])*tx+(y-a[1])*ty;
+      if(u<l*0.03||u>l*0.97||Math.abs((x-a[0])*nx+(y-a[1])*ny)>3||lechGoc(huong[p],g)>20) continue;
+      n++; sx+=x; sy+=y; xx+=x*x; yy+=y*y; xy+=x*y; }
+    if(n<20) return {c:nx,s:ny,r:a[0]*nx+a[1]*ny};
+    const mx=sx/n, my=sy/n, f=0.5*Math.atan2(2*(xy/n-mx*my), (xx/n-mx*mx)-(yy/n-my*my)), cx=-Math.sin(f), cy=Math.cos(f);
+    return {c:cx,s:cy,r:mx*cx+my*cy};
+  });
+  const w=c.width, h=c.height;
+  const q=hon.map((p,i)=>{ const z=giaoNhau(canh[(i+3)%4],canh[i]), a=z&&kc(z,p)<8?z:p;
+    return [Math.min(w,Math.max(0,(a[0]+0.5)*w/W)), Math.min(h,Math.max(0,(a[1]+0.5)*h/H))]; });
   const gx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4, gy=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4;
-  return q.map(([x,y])=>[x+(gx-x)*0.008, y+(gy-y)*0.008]);   // thu vào một chút để không dính viền bàn
+  return q.map(([x,y])=>[x+(gx-x)*0.006, y+(gy-y)*0.006]);   // thu vào một chút để không dính viền bàn
 }
 
 /* ================= NẮN PHẲNG + LÀM ĐẸP ================= */
 function nanPhang(src,q,max){
   let W=Math.max(kc(q[0],q[1]),kc(q[3],q[2])), H=Math.max(kc(q[0],q[3]),kc(q[1],q[2]));
+  const caTam = q.every((p,i)=>kc(p,caAnh(src.width,src.height)[i])<2), tiLe=Math.max(W,H)/Math.min(W,H);
+  if(!caTam && tiLe>1.28 && tiLe<1.56){ if(H>W) H=W*Math.SQRT2; else W=H*Math.SQRT2; }   // tờ A4 thì trả đúng dáng A4
   const k=Math.min(1,max/Math.max(W,H)); W=Math.max(8,Math.round(W*k)); H=Math.max(8,Math.round(H*k));
   const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]]=q;
   const dx1=x1-x2,dx2=x3-x2,dx3=x0-x1+x2-x3, dy1=y1-y2,dy2=y3-y2,dy3=y0-y1+y2-y3;
@@ -579,13 +673,20 @@ function lamDep(c,kieu){
       let fx=x/o-0.5; fx=fx<0?0:fx>gw-1?gw-1:fx; const x0=fx|0, x1=Math.min(gw-1,x0+1), tx=fx-x0, p=(y*W+x)*4;
       for(let k=0;k<3;k++){ const a=g[k]; let b=(a[y0*gw+x0]*(1-tx)+a[y0*gw+x1]*tx)*(1-ty)+(a[y1*gw+x0]*(1-tx)+a[y1*gw+x1]*tx)*ty;
         const n=d[p+k]*255/(b<70?70:b); nen[k]=n>255?255:n; }
-      if(kieu==='sang'){ for(let k=0;k<3;k++) d[p+k]=(nen[k]-40)*255/200; }
+      if(kieu==='sang'){ for(let k=0;k<3;k++) d[p+k]=(nen[k]-50)*255/178; }
       else { const l=nen[0]*0.3+nen[1]*0.59+nen[2]*0.11;
         const v= kieu==='den' ? (l-170)*4+128 : (l-30)*255/215;
         d[p]=d[p+1]=d[p+2]=v; }
     }
   }
+  lamNet(d,W,H);
   x2.putImageData(img,0,0); return c;
+}
+/* làm chữ sắc nét hơn */
+function lamNet(d,W,H){
+  const s=d.slice(), R=W*4;
+  for(let y=1;y<H-1;y++) for(let x=1;x<W-1;x++){ const p=(y*W+x)*4;
+    for(let k=p;k<p+3;k++) d[k]=s[k]+0.7*(s[k]-(s[k-4]+s[k+4]+s[k-R]+s[k+R])/4); }
 }
 function xoayCanvas(c,lan){
   if(!lan) return c;
@@ -596,7 +697,7 @@ const TOI_DA=100;                                  // số trang tối đa một
 const traBoNho=(...c)=>c.forEach(x=>{ x.width=0; x.height=0; });
 async function dungTrang(t){
   const src=thuNho(await docAnh(t.blob),99999), phang=nanPhang(src,t.goc,2200);
-  const ra=xoayCanvas(lamDep(phang,loc),t.xoay), nho=thuNho(ra,360);
+  const ra=xoayCanvas(lamDep(phang,loc),t.xoay), nho=thuNho(ra,720);
   t.ra=await raBlob(ra,0.86); t.rw=ra.width; t.rh=ra.height;
   if(t.thumb) URL.revokeObjectURL(t.thumb);
   t.thumb=URL.createObjectURL(await raBlob(nho,0.8));
@@ -612,18 +713,20 @@ async function nhanAnh(files){
   if(!trangs.length) phien=null;
   const chua=TOI_DA-trangs.length;
   if(ds.length>chua){ ds.length=Math.max(0,chua); toast(`Một tài liệu tối đa ${TOI_DA} trang, em lấy ${ds.length} ảnh đầu`); }
-  let hong=0;
+  let hong=0; const moiThem=[];
   for(let i=0;i<ds.length;i++){
     cho(`Đang quét trang ${i+1}/${ds.length}…`); await nghi();
     try{
       const src=thuNho(await docAnh(ds[i]),2600);
-      const t={blob:await raBlob(src,0.9),w:src.width,h:src.height,goc:timMep(src)||caAnh(src.width,src.height),xoay:0};
+      const q=timMep(src);
+      const t={blob:await raBlob(src,0.9),w:src.width,h:src.height,goc:q||caAnh(src.width,src.height),xoay:0,chuaThay:!q};
       traBoNho(src);
-      await dungTrang(t); trangs.push(t);
+      await dungTrang(t); trangs.push(t); moiThem.push(t);
     }catch(e){ hong++; }
   }
   cho(); if(hong) toast(`Có ${hong} ảnh em không mở được`);
-  if(trangs.length){ veLuoi(); man('m-trang'); }
+  if(moiThem.length) await duyet(moiThem);
+  else if(trangs.length){ veLuoi(); man('m-trang'); }
 }
 
 /* ================= CAMERA TỰ ĐẾM, TỰ CANH ================= */
@@ -696,10 +799,11 @@ async function chupNgay(){
     const src=khungHinh(2600), k=src.width/video.videoWidth;
     let q=timMep(src);
     if(q && dienTich(q)>src.width*src.height*0.95) q=null;
+    const chuaThay=!q;
     q=q||khungMau().map(([x,y])=>[x*k,y*k]);      // không thấy mép thì cắt đúng theo khung cam
     khungChup=xamNho();
     const blob=await raBlob(src,0.9);
-    const moi={blob,w:src.width,h:src.height,goc:q,xoay:0}; cacTam.push(moi);
+    const moi={blob,w:src.width,h:src.height,goc:q,xoay:0,chuaThay}; cacTam.push(moi);
     hangXuLy=hangXuLy.then(()=>new Promise(r=>setTimeout(r,450))).then(()=>moi.bo?null:dungTrang(moi)).catch(()=>{});
     const o=$('#chop'); o.classList.remove('loe'); void o.offsetWidth; o.classList.add('loe'); bip(1320,0.25); navigator.vibrate&&navigator.vibrate(80);
     const xem=$('#vua-chup'); if(xem.src) URL.revokeObjectURL(xem.src); xem.src=URL.createObjectURL(await raBlob(nanPhang(src,q,240),0.8)); xem.style.display='block'; traBoNho(src);
@@ -736,11 +840,12 @@ async function xongChup(){
   tatMay();
   if(!cacTam.length){ veTruoc(); return; }
   if(batDauMoi){ donSach(); batDauMoi=false; }
-  const ds=cacTam; cacTam=[]; let hong=0;
+  const ds=cacTam; cacTam=[]; let hong=0; const moiThem=[];
   cho('Đang làm nốt mấy trang…'); await hangXuLy;
-  for(let i=0;i<ds.length;i++){ if(!ds[i].ra){ cho(`Đang làm đẹp trang ${i+1}/${ds.length}…`); await nghi(); try{ await dungTrang(ds[i]); }catch(e){ hong++; continue; } } trangs.push(ds[i]); }
+  for(let i=0;i<ds.length;i++){ if(!ds[i].ra){ cho(`Đang làm đẹp trang ${i+1}/${ds.length}…`); await nghi(); try{ await dungTrang(ds[i]); }catch(e){ hong++; continue; } } trangs.push(ds[i]); moiThem.push(ds[i]); }
   cho(); if(hong) toast(`Có ${hong} trang chưa xử lý được, cô chụp lại nha`);
-  if(trangs.length){ veLuoi(); man('m-trang'); } else man('m-dau');
+  if(moiThem.length) await duyet(moiThem);
+  else if(trangs.length){ veLuoi(); man('m-trang'); } else man('m-dau');
 }
 $('#b-may-xong').onclick=xongChup;
 $('#b-bam').onclick=chupNgay;
@@ -753,10 +858,27 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden && dong &&
 
 /* ================= MÀN CHỈNH 4 GÓC ================= */
 const cvCat=$('#cv-cat'), svgCat=$('#svg-cat'), lup=$('#kinhlup');
-function moCat(t,src,moi){ hangCat={t:{...t,goc:t.goc.map(p=>p.slice())},src,moi,cu:t}; man('m-cat'); veCat(); }
+let hangDuyet=[], tongDuyet=0;
+function duyet(ds){ hangDuyet=ds.slice(); tongDuyet=ds.length; return trangKe(); }
+async function trangKe(){
+  const t=hangDuyet.shift();
+  if(!t){ hangCat=null; veLuoi(); man('m-trang'); return; }
+  cho('Đang mở…'); await nghi();
+  try{ const src=thuNho(await docAnh(t.blob),99999); cho(); moCat(t,src); }
+  catch(e){ cho(); toast('Em không mở lại được ảnh này'); await trangKe(); }
+}
+function moCat(t,src){
+  hangCat={t:{...t,goc:t.goc.map(p=>p.slice())},src,cu:t};
+  const con=hangDuyet.length, so=trangs.indexOf(t)+1;
+  $('#t-cat').textContent = tongDuyet>1 ? `Chỉnh góc trang ${so}` : 'Chỉnh bốn góc';
+  $('#goiy-cat').textContent = t.chuaThay ? '⚠️ Em chưa thấy rõ mép giấy. Kéo 4 chấm cam vào 4 góc tờ giấy 👇' : 'Kéo chấm cam cho trùng góc và mép tờ giấy 👇';
+  $('#b-xong').textContent = con ? `✅ Làm phẳng, sang trang kế (còn ${con})` : '✅ Cắt và làm phẳng';
+  $('#b-bo-qua').style.display = con ? 'flex' : 'none';
+  man('m-cat'); veCat();
+}
 function veCat(){
   const {t,src}=hangCat;
-  const rong=Math.min(cvCat.closest('.may').clientWidth-48, 520), cao=Math.max(260, window.innerHeight*0.58);
+  const rong=Math.min(cvCat.closest('.may').clientWidth-48, 520), cao=Math.max(240, window.innerHeight*0.52);
   const sx=xoayCanvas(src,t.xoay);
   const k=Math.min(rong/sx.width, cao/sx.height), W=sx.width*k, H=sx.height*k, dpr=Math.min(2,window.devicePixelRatio||1);
   cvCat.width=W*dpr; cvCat.height=H*dpr; cvCat.style.width=W+'px'; cvCat.style.height=H+'px';
@@ -774,10 +896,11 @@ function veKhung(){
   const W=cvCat.style.width, H=cvCat.style.height;
   svgCat.innerHTML=`<path fill="rgba(70,35,8,.45)" fill-rule="evenodd" d="M0 0H${parseFloat(W)}V${parseFloat(H)}H0Z M${p.map(q=>q.join(' ')).join('L')}Z"/>
   <polygon points="${p.map(q=>q.join(',')).join(' ')}" fill="none" stroke="#ff8426" stroke-width="3" stroke-linejoin="round"/>`
-  + p.map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="13" fill="#ff8426" stroke="#fff" stroke-width="4" data-i="${i}" style="cursor:grab"/>`).join('');
+  + p.map((q,i)=>{ const b=p[(i+1)%4]; return `<circle cx="${(q[0]+b[0])/2}" cy="${(q[1]+b[1])/2}" r="9" fill="#fff" stroke="#ff8426" stroke-width="4"/>`; }).join('')
+  + p.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="15" fill="rgba(255,132,38,.55)" stroke="#fff" stroke-width="4"/>`).join('');
 }
-let keo=-1;
-function viTri(e){ const r=cvCat.getBoundingClientRect(); return [Math.min(r.width,Math.max(0,e.clientX-r.left)), Math.min(r.height,Math.max(0,e.clientY-r.top))]; }
+let keo=null;      // {loai:'goc'|'canh', i, tu: chỗ đặt ngón tay, p: 4 góc lúc bắt đầu}
+function viTri(e){ const r=cvCat.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; }
 function veLup(e,m){
   const x=lup.getContext('2d'), r=cvCat.getBoundingClientRect(), dpr=cvCat.width/r.width;
   x.fillStyle='#fff'; x.fillRect(0,0,260,260);
@@ -786,42 +909,57 @@ function veLup(e,m){
   lup.style.display='block';
   lup.style.left=(e.clientX< window.innerWidth/2 ? window.innerWidth-146 : 16)+'px'; lup.style.top='16px';
 }
+const giua=(p,i)=>[(p[i][0]+p[(i+1)%4][0])/2, (p[i][1]+p[(i+1)%4][1])/2];
 $('#khung-cat').addEventListener('pointerdown',e=>{
   if(!hangCat) return;
-  const m=viTri(e); let gan=-1, d=48;
-  hangCat.t.goc.map(raMan).forEach((q,i)=>{ const kk=kc(q,m); if(kk<d){d=kk;gan=i} });
-  if(gan<0) return;
-  keo=gan; e.preventDefault(); try{ $('#khung-cat').setPointerCapture(e.pointerId) }catch(_){}
-  veLup(e,m);
+  const m=viTri(e), p=hangCat.t.goc.map(raMan);
+  const gan=ds=>ds.reduce((t,q,i)=>{ const d=kc(q,m); return d<t.d?{d,i}:t; },{d:48,i:-1});
+  const g=gan(p), c=gan(p.map((_,i)=>giua(p,i)));
+  if(g.i<0 && c.i<0) return;
+  keo = g.i>=0 && g.d<=c.d*1.4 ? {loai:'goc',i:g.i,tu:m,p} : {loai:'canh',i:c.i,tu:m,p};
+  e.preventDefault(); try{ $('#khung-cat').setPointerCapture(e.pointerId) }catch(_){}
+  veLup(e, keo.loai==='goc' ? p[keo.i] : giua(p,keo.i));
 });
-$('#khung-cat').addEventListener('pointermove',e=>{ if(keo<0) return; const m=viTri(e); hangCat.t.goc[keo]=veAnh(m); veKhung(); veLup(e,m); });
-['pointerup','pointercancel'].forEach(n=>$('#khung-cat').addEventListener(n,()=>{ keo=-1; lup.style.display='none'; }));
+$('#khung-cat').addEventListener('pointermove',e=>{
+  if(!keo) return;
+  const m=viTri(e), {loai,i,tu,p}=keo, W=parseFloat(cvCat.style.width), H=parseFloat(cvCat.style.height);
+  let dx=m[0]-tu[0], dy=m[1]-tu[1], ds=[i];
+  if(loai==='canh'){ const j=(i+1)%4, l=kc(p[i],p[j])||1, nx=-(p[j][1]-p[i][1])/l, ny=(p[j][0]-p[i][0])/l, d=dx*nx+dy*ny; dx=nx*d; dy=ny*d; ds=[i,j]; }
+  const moi=p.map(q=>q.slice());
+  ds.forEach(k=>{ moi[k]=[Math.min(W,Math.max(0,p[k][0]+dx)), Math.min(H,Math.max(0,p[k][1]+dy))]; hangCat.t.goc[k]=veAnh(moi[k]); });
+  veKhung(); veLup(e, loai==='goc' ? moi[i] : giua(moi,i));
+});
+['pointerup','pointercancel'].forEach(n=>$('#khung-cat').addEventListener(n,()=>{ keo=null; lup.style.display='none'; }));
 
 $('#b-tim').onclick=()=>{ const q=timMep(hangCat.src); if(q){ hangCat.t.goc=q; veKhung(); } else toast('Em chưa thấy rõ mép giấy, cô kéo tay 4 góc nha'); };
 $('#b-ca').onclick=()=>{ hangCat.t.goc=caAnh(hangCat.src.width,hangCat.src.height); veKhung(); };
 $('#b-xoay').onclick=()=>{ hangCat.t.xoay=(hangCat.t.xoay+1)%4; veCat(); };
 $('#b-xong').onclick=async()=>{
-  const {t,cu,moi}=hangCat; cho('Đang làm đẹp trang giấy…'); await nghi();
-  try{ Object.assign(cu,t); await dungTrang(cu); if(moi) trangs.push(cu); hangCat=null; veLuoi(); man('m-trang'); }
-  catch(e){ toast('Em chưa xử lý được ảnh này, cô thử chụp lại nha'); }
-  cho();
+  if(!hangCat) return;
+  const {t,cu}=hangCat; cho('Đang làm phẳng trang giấy…'); await nghi();
+  try{
+    const doi = t.xoay!==cu.xoay || t.goc.some((p,i)=>kc(p,cu.goc[i])>0.5);
+    t.chuaThay=false; Object.assign(cu,t); if(doi) await dungTrang(cu);
+    hangCat=null; cho(); await trangKe();
+  }catch(e){ cho(); toast('Em chưa xử lý được ảnh này, cô thử chụp lại nha'); }
 };
-$('#b-cat-bo').onclick=()=>{ hangCat=null; if(trangs.length){ veLuoi(); man('m-trang'); } else man('m-dau'); };
+$('#b-bo-qua').onclick=()=>{ hangDuyet=[]; trangKe(); };
+$('#b-cat-bo').onclick=()=>{ hangDuyet=[]; trangKe(); };
 window.addEventListener('resize',()=>{ if(manHienTai==='m-cat'&&hangCat) veCat(); });
 
 /* ================= DANH SÁCH TRANG ================= */
 function veLuoi(){
   $('#t-so').textContent=`Đã quét ${trangs.length}/${TOI_DA} trang`;
-  const l=$('#luoi'); l.innerHTML='';
+  const l=$('#luoi'); l.innerHTML=''; l.classList.toggle('mot',trangs.length===1);
   trangs.forEach((t,i)=>{
     const o=document.createElement('div'); o.className='trang-nho';
     o.innerHTML=`<button class="hinh" data-v="sua" aria-label="Chỉnh lại trang ${i+1}"><img src="${t.thumb}" alt="Trang ${i+1}"></button>
-      <div class="so">Trang ${i+1}</div><div class="hang">
+      <div class="so">Trang ${i+1}${t.chuaThay?' ⚠️ chưa thấy mép':''}</div><button class="cat" data-v="sua">✂️ Chỉnh góc</button><div class="hang">
       <button data-v="truoc" aria-label="Đưa lên trước">◀</button><button data-v="xoay" aria-label="Xoay">🔄</button>
       <button data-v="xoa" aria-label="Xoá trang">🗑️</button><button data-v="sau" aria-label="Đưa ra sau">▶</button></div>`;
     o.onclick=async e=>{
       const v=e.target.closest('button')?.dataset.v; if(!v) return;
-      if(v==='sua'){ cho('Đang mở…'); await nghi(); const src=thuNho(await docAnh(t.blob),99999); cho(); moCat(t,src,false); return; }
+      if(v==='sua'){ await duyet([t]); return; }
       if(v==='xoa'){ if(!confirm(`Bỏ trang ${i+1}?`)) return; trangs.splice(i,1); if(!trangs.length){ man('m-dau'); return; } }
       if(v==='truoc'&&i>0) [trangs[i-1],trangs[i]]=[trangs[i],trangs[i-1]];
       if(v==='sau'&&i<trangs.length-1) [trangs[i+1],trangs[i]]=[trangs[i],trangs[i+1]];
